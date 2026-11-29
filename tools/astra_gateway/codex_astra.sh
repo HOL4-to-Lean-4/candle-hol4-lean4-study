@@ -6,31 +6,39 @@
 # Writes OUTPREFIX.raw (Codex JSON events), .last (final answer), .err, and .meta.json with:
 #   requested model, the model the gateway reports (one tiny probe call just before the run,
 #   because Codex events do not carry the model name), Codex token usage, seconds, exit code.
-# Needs SSS_BASE_URL and SSS_GPT_KEY (cloud environment "Default") and codex (npm install -g @openai/codex).
+# Gateway: GPT_HH_BASE_URL/GPT_HH_KEY first; if they are unset or the probe fails, SSS_BASE_URL/SSS_GPT_KEY
+# (cloud environment "Default"). ASTRA_GATEWAY=GPT_HH|SSS forces one. Needs codex (npm install -g @openai/codex).
+# SANDBOX (default read-only) may be set to workspace-write for runs that edit WORKDIR.
 # The key stays in the environment; Codex reads it through env_key.
 set -euo pipefail
 W=$1; OUT=$2; MODEL=${3:-gpt-6.2-astra}
 HERE=$(cd "$(dirname "$0")" && pwd)
-: "${SSS_BASE_URL:?select cloud environment Default}"; : "${SSS_GPT_KEY:?select cloud environment Default}"
-B=${SSS_BASE_URL%/}; [[ $B == */v1 ]] || B=$B/v1
 OUT=$(realpath -m "$OUT"); mkdir -p "$(dirname "$OUT")"
 export CODEX_HOME=${CODEX_HOME:-$HOME/.codex-sss}; mkdir -p "$CODEX_HOME"
 
-PROBE=$(python3 "$HERE/astra.py" probe -m "$MODEL")
+PROBE=""; GW=""
+for g in ${ASTRA_GATEWAY:-GPT_HH SSS}; do
+  case $g in GPT_HH) BV=GPT_HH_BASE_URL; KV=GPT_HH_KEY;; SSS) BV=SSS_BASE_URL; KV=SSS_GPT_KEY;; *) continue;; esac
+  [[ -n "${!BV:-}" && -n "${!KV:-}" ]] || continue
+  if PROBE=$(ASTRA_GATEWAY=$g python3 "$HERE/astra.py" probe -m "$MODEL" 2>>"$OUT.gw.err"); then GW=$g; break; fi
+done
+[[ -n $GW ]] || { echo "no Astra gateway answered (see $OUT.gw.err)" >&2; exit 3; }
+B=${!BV%/}; [[ $B == */v1 ]] || B=$B/v1
+SANDBOX=${SANDBOX:-read-only}
 
 FEATS="memories plugins apps browser_use computer_use multi_agent image_generation skill_search goals in_app_browser tool_suggest"
 DIS=(); for f in $FEATS; do DIS+=(--disable "$f"); done
 
 t0=$(date +%s); rc=0
-(cd "$W" && codex exec -m "$MODEL" -s read-only --skip-git-repo-check --ephemeral \
+(cd "$W" && codex exec -m "$MODEL" -s "$SANDBOX" --skip-git-repo-check --ephemeral \
   -c model_provider=sss -c model_providers.sss.name=SSS -c "model_providers.sss.base_url=\"$B\"" \
-  -c 'model_providers.sss.env_key="SSS_GPT_KEY"' -c 'model_providers.sss.wire_api="responses"' \
+  -c "model_providers.sss.env_key=\"$KV\"" -c 'model_providers.sss.wire_api="responses"' \
   -c project_doc_max_bytes=0 -c web_search=disabled -c model_reasoning_effort=high \
   --json -o "$OUT.last" "${DIS[@]}" -) > "$OUT.raw" 2> "$OUT.err" || rc=$?
 dt=$(( $(date +%s) - t0 ))
 
-python3 - "$OUT" "$MODEL" "$dt" "$rc" "$PROBE" <<'EOF'
-import json, sys
+GW=$GW python3 - "$OUT" "$MODEL" "$dt" "$rc" "$PROBE" <<'EOF'
+import json, os, sys
 out, model, dt, rc, probe = sys.argv[1:6]
 usage = None
 for l in open(out + ".raw", encoding="utf-8", errors="replace"):
@@ -41,7 +49,7 @@ for l in open(out + ".raw", encoding="utf-8", errors="replace"):
     if o.get("type") == "turn.completed":
         usage = o.get("usage")
 p = json.loads(probe)
-meta = {"requested_model": model, "reported_model": p.get("reported_model"), "probe": p, "via": "codex exec + SSS gateway",
+meta = {"requested_model": model, "reported_model": p.get("reported_model"), "probe": p, "via": "codex exec + " + os.environ.get("GW", "?") + " gateway", "gateway": os.environ.get("GW"),
         "usage": usage, "seconds": int(dt), "rc": int(rc)}
 json.dump(meta, open(out + ".meta.json", "w"), indent=1)
 print(json.dumps({k: meta[k] for k in ("requested_model", "reported_model", "usage", "seconds", "rc")}))

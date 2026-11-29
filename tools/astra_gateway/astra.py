@@ -17,16 +17,27 @@ import argparse, json, os, sys, time, urllib.error, urllib.request
 DEFAULT_MODEL = "gpt-6.2-astra"
 
 
+# Gateways in order of preference (author, 29 Nov 2026: GPT_HH first, SSS if it fails). ASTRA_GATEWAY=GPT_HH|SSS forces one.
+GATEWAYS = {"GPT_HH": ("GPT_HH_BASE_URL", "GPT_HH_KEY"), "SSS": ("SSS_BASE_URL", "SSS_GPT_KEY")}
+
+
+def gateway():
+    g = os.environ.get("ASTRA_GATEWAY")
+    for name in ([g] if g else list(GATEWAYS)):
+        bv, kv = GATEWAYS[name]
+        if os.environ.get(bv) and os.environ.get(kv):
+            return name, bv, kv
+    sys.exit("no Astra gateway configured: set GPT_HH_BASE_URL/GPT_HH_KEY or SSS_BASE_URL/SSS_GPT_KEY (cloud environment 'Default').")
+
+
 def base():
-    b = os.environ.get("SSS_BASE_URL", "").rstrip("/")
-    if not b or not os.environ.get("SSS_GPT_KEY"):
-        sys.exit("SSS_BASE_URL or SSS_GPT_KEY is not set (select the cloud environment 'Default').")
+    b = os.environ[gateway()[1]].rstrip("/")
     return b if b.endswith("/v1") else b + "/v1"
 
 
 def call(path, body=None, timeout=1800):
     req = urllib.request.Request(base() + path, data=None if body is None else json.dumps(body).encode("utf-8"),
-                                 headers={"Authorization": "Bearer " + os.environ["SSS_GPT_KEY"], "Content-Type": "application/json"})
+                                 headers={"Authorization": "Bearer " + os.environ[gateway()[2]], "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read().decode("utf-8"))
