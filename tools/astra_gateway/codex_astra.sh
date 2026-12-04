@@ -22,6 +22,20 @@ for g in ${ASTRA_GATEWAY:-GPT_HH SSS}; do
   [[ -n "${!BV:-}" && -n "${!KV:-}" ]] || continue
   if PROBE=$(ASTRA_GATEWAY=$g python3 "$HERE/astra.py" probe -m "$MODEL" 2>>"$OUT.gw.err"); then GW=$g; break; fi
 done
+# GW_WAIT=SECONDS (added 4 Dec 2026): when no gateway answers, retry the probe every 120 s for up to SECONDS before giving up,
+# so a job pauses while GPT_HH refuses (502/503/429) and resumes on the same gateway and model (plan v3.5: never switch model).
+if [[ -z $GW && ${GW_WAIT:-0} -gt 0 ]]; then
+  t0=$(date +%s)
+  while [[ -z $GW && $(( $(date +%s) - t0 )) -lt $GW_WAIT ]]; do
+    sleep 120
+    for g in ${ASTRA_GATEWAY:-GPT_HH SSS}; do
+      case $g in GPT_HH) BV=GPT_HH_BASE_URL; KV=GPT_HH_KEY;; SSS) BV=SSS_BASE_URL; KV=SSS_GPT_KEY;; *) continue;; esac
+      [[ -n "${!BV:-}" && -n "${!KV:-}" ]] || continue
+      if PROBE=$(ASTRA_GATEWAY=$g python3 "$HERE/astra.py" probe -m "$MODEL" 2>>"$OUT.gw.err"); then GW=$g; break; fi
+    done
+  done
+  echo "$(date -u +%FT%TZ) gateway wait ended: ${GW:-none} after $(( $(date +%s) - t0 )) s" >> "$OUT.gw.err"
+fi
 [[ -n $GW ]] || { echo "no Astra gateway answered (see $OUT.gw.err)" >&2; exit 3; }
 B=${!BV%/}; [[ $B == */v1 ]] || B=$B/v1
 SANDBOX=${SANDBOX:-read-only}
