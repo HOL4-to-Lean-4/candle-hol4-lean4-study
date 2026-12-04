@@ -40,7 +40,7 @@ def call_stream(path, body, timeout=1800):
     Added 4 Dec 2026: GPT_HH answered 502 to non-streaming Astra requests while streaming ones (as Codex makes) worked."""
     body = dict(body, stream=True)
     req = urllib.request.Request(base() + path, data=json.dumps(body).encode("utf-8"),
-                                 headers={"Authorization": "Bearer " + os.environ[gateway()[2]], "Content-Type": "application/json",
+                                 headers={"Authorization": "Bearer " + os.environ[gateway()[2]], "User-Agent": "curl/8.5.0", "Content-Type": "application/json",
                                           "Accept": "text/event-stream"})
     final = None
     try:
@@ -62,7 +62,7 @@ def call_stream(path, body, timeout=1800):
 
 def call(path, body=None, timeout=1800):
     req = urllib.request.Request(base() + path, data=None if body is None else json.dumps(body).encode("utf-8"),
-                                 headers={"Authorization": "Bearer " + os.environ[gateway()[2]], "Content-Type": "application/json"})
+                                 headers={"Authorization": "Bearer " + os.environ[gateway()[2]], "User-Agent": "curl/8.5.0", "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read().decode("utf-8"))
