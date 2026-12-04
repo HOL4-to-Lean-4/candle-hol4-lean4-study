@@ -65,13 +65,16 @@ container at the same time, and each has its own quota.
 - Automatic failover (user rule 2026-12-04: if one account hits its limit early, the
   other takes over): `neon_review.sh` defaults to `NEON_ACCOUNT=auto`. It tries the slots
   in `NEON_ACCOUNTS` (default `1 2`) in order, skips a slot that is not signed in, and when
-  agy reports a quota error ("You have exhausted your quota on this model",
-  RESOURCE_EXHAUSTED) it writes `~/.neon_accounts/quota_hit_N`, keeps the failed output as
-  `response.quota_slotN.json`, and reruns the request on the next slot. A marked slot is
-  tried last for `NEON_QUOTA_COOLDOWN` seconds (default 5 h). Exit 3 means every slot is
-  out of quota. Tested 2026-12-04: with slot 1 not signed in, auto mode fell through to
-  slot 2 and Neon answered. The quota branch matches agy's own error text but has not yet
-  met a real quota error.
+  agy reports a quota error it writes the reset time to `~/.neon_accounts/quota_hit_N`,
+  keeps the failed output as `response.quota_slotN.json`, and reruns the request on the
+  next slot. A marked slot is tried last until its reset time (taken from agy's
+  "Resets in 93h9m28s"; `NEON_QUOTA_COOLDOWN` seconds, default 5 h, if agy gives none).
+  Exit 3 means every slot is out of quota.
+- Tested 2026-12-04: (a) with slot 1 not signed in, auto mode fell through to slot 2 and
+  Neon answered; (b) a real quota error on the original account (agy: `RESOURCE_EXHAUSTED
+  (code 429): Individual quota reached ... Resets in 93h9m28s`) gave exit 3 and set the
+  marker (reset 2026-12-08 06:54 UTC). The quota is per Google account, and its reset
+  can be days away, so the second account matters for keeping Neon work moving.
 - Spreading load on purpose: set `NEON_ACCOUNTS="2 1"` for some jobs so both quotas are
   used before either runs out. Both slots use the same model id, so results stay
   comparable; `response.json` records the slot.
