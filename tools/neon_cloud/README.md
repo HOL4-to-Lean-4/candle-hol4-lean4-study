@@ -34,8 +34,49 @@ invoked; OAuth tokens stay in the keyring and are never read or copied out.
 | `install_agy.sh` | install agy + keyring packages (idempotent) |
 | `start_keyring.sh` | start D-Bus + unlocked keyring; prints the `export` line |
 | `neon_check.sh` | exit 0 signed in, 2 needs sign-in, 1 other error |
+
+Every script honours `NEON_ACCOUNT` (see Account slots).
 | `neon_login.sh` | print sign-in URL; `--code CODE` completes it |
 | `neon_review.sh DIR` | run `DIR/prompt.md` through Neon; writes `response.md`, `response.json` |
+
+## Account slots: several Gemini subscriptions at once (2026-12-04)
+
+The user holds two Gemini subscriptions (two Google accounts). Both can be active in one
+container at the same time, and each has its own quota.
+
+- Why it works: agy keeps its settings in `$HOME/.gemini` and its OAuth token in the
+  Secret Service keyring, whose file gnome-keyring keeps in `$HOME/.local/share/keyrings`.
+  Giving each account its own `HOME`, D-Bus socket, keyring daemon and `XDG_RUNTIME_DIR`
+  gives each account its own token. Verified 2026-12-04: a new slot creates its own
+  `.gemini` folder and keyring, starts as "needs sign-in", and signs in separately.
+- `NEON_ACCOUNT` selects the slot for every script (default `1`):
+
+  | slot | HOME | D-Bus socket | tmux login session |
+  |---|---|---|---|
+  | 1 (original account) | real home | `/run/agy-dbus.sock` | `agy` |
+  | N (2, 3, ...) | `~/.neon_accounts/N` | `/run/agy-dbus-N.sock` | `agy-N` |
+
+  Slot 1 keeps the original paths, so existing logins keep working without change.
+- Sign in a slot: `NEON_ACCOUNT=2 bash neon_login.sh`, then
+  `NEON_ACCOUNT=2 bash neon_login.sh --code '<code>'`. In the browser choose the account
+  that belongs to the slot ("Use another account" if Google picks the other one).
+- Run a review on a slot: `NEON_ACCOUNT=2 bash neon_review.sh DIR`. `response.json`
+  records `neon_account`, so the ledger can show which quota each review used.
+- Automatic failover (user rule 2026-12-04: if one account hits its limit early, the
+  other takes over): `neon_review.sh` defaults to `NEON_ACCOUNT=auto`. It tries the slots
+  in `NEON_ACCOUNTS` (default `1 2`) in order, skips a slot that is not signed in, and when
+  agy reports a quota error ("You have exhausted your quota on this model",
+  RESOURCE_EXHAUSTED) it writes `~/.neon_accounts/quota_hit_N`, keeps the failed output as
+  `response.quota_slotN.json`, and reruns the request on the next slot. A marked slot is
+  tried last for `NEON_QUOTA_COOLDOWN` seconds (default 5 h). Exit 3 means every slot is
+  out of quota. Tested 2026-12-04: with slot 1 not signed in, auto mode fell through to
+  slot 2 and Neon answered. The quota branch matches agy's own error text but has not yet
+  met a real quota error.
+- Spreading load on purpose: set `NEON_ACCOUNTS="2 1"` for some jobs so both quotas are
+  used before either runs out. Both slots use the same model id, so results stay
+  comparable; `response.json` records the slot.
+- Each cloud thread is a separate container with its own `$HOME`. A login exists only in
+  the container where it was made; another thread must sign in again to use that account.
 
 ## Hand-off protocol for other threads
 
