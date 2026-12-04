@@ -37,6 +37,7 @@ invoked; OAuth tokens stay in the keyring and are never read or copied out.
 
 Every script honours `NEON_ACCOUNT` (see Account slots).
 | `neon_login.sh` | print sign-in URL; `--code CODE` completes it |
+| `neon_batch.sh BATCHDIR` | run every folder in `BATCHDIR/INDEX.tsv` (4 in parallel), add ledger rows; runs a frozen copy of the scripts |
 | `neon_review.sh DIR` | run `DIR/prompt.md` through Neon; writes `response.md`, `response.json` |
 
 ## Account slots: several Gemini subscriptions at once (2026-12-04)
@@ -101,3 +102,14 @@ container at the same time, and each has its own quota.
   requests wait and are run after sign-in; requesters are told about the delay.
 - A container rebuild (new session, not a restart) loses `$HOME`: rerun
   `install_agy.sh` and sign in again.
+
+## Recovering a lost response
+
+agy keeps every conversation in `$HOME/.gemini/antigravity-cli/brain/<conversation id>/
+.system_generated/logs/transcript_full.jsonl` (use the slot's HOME). The last
+`PLANNER_RESPONSE` step holds the final answer; summing `input_tokens`, `output_tokens`
+and `cache_read_tokens` over those steps reproduces agy's usage (thinking tokens are not
+stored). Checked 2026-12-04 on four normal runs: identical text and token counts. Four
+responses of the M1 Sol blind batch were recovered this way after a mid-run script edit
+truncated their output; their `response.json` carries `recovered_from_transcript`.
+(`transcript.jsonl` without `_full` cuts long fields, so use the full one.)
