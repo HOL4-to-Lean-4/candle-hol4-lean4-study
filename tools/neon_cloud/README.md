@@ -33,7 +33,7 @@ invoked; OAuth tokens stay in the keyring and are never read or copied out.
 |---|---|
 | `install_agy.sh` | install agy + keyring packages (idempotent) |
 | `start_keyring.sh` | start D-Bus + unlocked keyring; prints the `export` line |
-| `neon_check.sh` | exit 0 signed in, 2 needs sign-in, 1 other error |
+| `neon_check.sh` | exit 0 signed in with the Neon model, 4 signed in but plan lacks it, 2 needs sign-in, 1 other error |
 
 Every script honours `NEON_ACCOUNT` (see Account slots).
 | `neon_login.sh` | print sign-in URL; `--code CODE` completes it |
@@ -42,7 +42,12 @@ Every script honours `NEON_ACCOUNT` (see Account slots).
 
 ## Account slots: several Gemini subscriptions at once (2026-12-04)
 
-The user holds two Gemini subscriptions (two Google accounts). Both can be active in one
+The user holds three Gemini subscriptions (three Google accounts; the third, added
+2026-12-08, is slot 3 and by the user's rule the last fallback, used only when slots 1 and
+2 are both out of quota). Found 2026-12-08: slot 3 signs in, but its plan offers only
+`gemini-4-hydrogen-*` (slots 1 and 2 list Neon, Carbon, Hydrogen, Orchestrator, Claude), so it
+cannot serve `gemini-4-neon-high`. `neon_check.sh` exits 4 for such a slot and auto mode skips
+it; slot 3 starts serving Neon by itself once the account's plan includes it. Both can be active in one
 container at the same time, and each has its own quota.
 
 - Why it works: agy keeps its settings in `$HOME/.gemini` and its OAuth token in the
@@ -65,7 +70,7 @@ container at the same time, and each has its own quota.
   records `neon_account`, so the ledger can show which quota each review used.
 - Automatic failover (user rule 2026-12-04: if one account hits its limit early, the
   other takes over): `neon_review.sh` defaults to `NEON_ACCOUNT=auto`. It tries the slots
-  in `NEON_ACCOUNTS` (default `1 2`) in order, skips a slot that is not signed in, and when
+  in `NEON_ACCOUNTS` (default `1 2 3`) in order, skips a slot that is not signed in, and when
   agy reports a quota error it writes the reset time to `~/.neon_accounts/quota_hit_N`,
   keeps the failed output as `response.quota_slotN.json`, and reruns the request on the
   next slot. A marked slot is tried last until its reset time (taken from agy's

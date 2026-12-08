@@ -7,12 +7,12 @@
 #
 # Account choice (see README "Account slots"):
 #   NEON_ACCOUNT=N     use slot N only.
-#   NEON_ACCOUNT=auto  (default) try the slots in NEON_ACCOUNTS (default "1 2") in order.
+#   NEON_ACCOUNT=auto  (default) try the slots in NEON_ACCOUNTS (default "1 2 3") in order.
 #                      A slot that is not signed in is skipped. A slot that hits its
 #                      quota is marked until agy's "Resets in ..." time (or for
 #                      NEON_QUOTA_COOLDOWN seconds, default 5 h, if agy gives none), is
 #                      tried last until then, and the request moves to the next slot.
-# Exit: 0 done, 2 no slot signed in, 3 every slot out of quota, 1 other error.
+# Exit: 0 done, 2 no slot signed in, 4 slot's plan lacks the model, 3 every slot out of quota, 1 other error.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 dir=$(cd "$1" && pwd)
@@ -22,7 +22,7 @@ MARK=$REAL_HOME/.neon_accounts; mkdir -p "$MARK"
 
 if [ "${NEON_ACCOUNT:-auto}" = "auto" ]; then
   now=$(date +%s); fresh=(); cooled=()
-  for a in ${NEON_ACCOUNTS:-1 2}; do
+  for a in ${NEON_ACCOUNTS:-1 2 3}; do
     ready=$(cat "$MARK/quota_hit_$a" 2>/dev/null || echo 0)   # epoch when the slot's quota resets
     if [ "$now" -lt "$ready" ]; then cooled+=("$a"); else fresh+=("$a"); fi
   done
@@ -32,6 +32,7 @@ if [ "${NEON_ACCOUNT:-auto}" = "auto" ]; then
     case $rc in
       0) exit 0;;
       2) echo "slot $a not signed in, trying next";;
+      4) echo "slot $a: plan lacks $model, trying next";;
       3) echo "slot $a out of quota, trying next"; best=3;;
       *) exit $rc;;
     esac
@@ -39,7 +40,7 @@ if [ "${NEON_ACCOUNT:-auto}" = "auto" ]; then
   exit $best
 fi
 
-bash "$here/neon_check.sh" >/dev/null; rc=$?; [ $rc -ne 0 ] && { echo "slot $NEON_ACCOUNT: agy not signed in (rc=$rc)"; exit $rc; }
+bash "$here/neon_check.sh" >/dev/null; rc=$?; [ $rc -ne 0 ] && { echo "slot $NEON_ACCOUNT: not usable (rc=$rc; 2 = sign-in needed, 4 = plan lacks $model)"; exit $rc; }
 eval "$(bash "$here/start_keyring.sh")"
 cd "$dir"
 agy --model "$model" --output-format json --print-timeout "${NEON_TIMEOUT:-3600s}" \
