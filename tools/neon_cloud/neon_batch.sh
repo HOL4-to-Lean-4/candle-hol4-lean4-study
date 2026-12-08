@@ -11,7 +11,7 @@ one() {
   [ -s "$d/response.md" ] && { echo "$f SKIP(done)"; return; }
   bash $T/neon_review.sh "$d" > "$d/run.log" 2>&1; rc=$?
   echo "$f rc=$rc"
-  [ $rc -eq 0 ] && flock /tmp/neon_ledger.lock python3 - "$d" "$(basename $B)/$f" "$L" <<'PY'
+  [ $rc -eq 0 ] && flock /tmp/neon_ledger.lock python3 - "$d" "$(realpath --relative-to=/mnt/project-files/neon_reviews $B)/$f" "$L" <<'PY'
 import json,sys
 m=json.load(open(sys.argv[1]+'/response.json')); u=m.get('usage') or {}
 row=[m['finished_utc'],sys.argv[2],m['model_requested'],m.get('conversation_id') or '',u.get('input_tokens',''),u.get('output_tokens',''),u.get('thinking_tokens',''),u.get('cache_read_tokens',''),m.get('duration_seconds',''),m.get('status','')]
