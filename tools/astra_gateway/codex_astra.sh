@@ -7,7 +7,8 @@
 #   requested model, the model the gateway reports (one tiny probe call just before the run,
 #   because Codex events do not carry the model name), Codex token usage, seconds, exit code.
 # Gateway: GPT_HH_BASE_URL/GPT_HH_KEY first; if they are unset or the probe fails, SSS_BASE_URL/SSS_GPT_KEY
-# (cloud environment "Default"). ASTRA_GATEWAY=GPT_HH|SSS forces one. Needs codex (npm install -g @openai/codex).
+# (cloud environment "Default"). ASTRA_GATEWAY=GPT_HH|SSS|SSS_BACK|SSS_BACK2 (list, in order) forces one; SSS_BACK/SSS_BACK2 =
+# SSS with the keys SSS_GPT_KEY_BACK/SSS_GPT_KEY_BACK2 (author, 10 Dec 2026, M4 GPT arms). Needs codex (npm install -g @openai/codex).
 # SANDBOX (default read-only) may be set to workspace-write for runs that edit WORKDIR.
 # The key stays in the environment; Codex reads it through env_key.
 # Per-call usage (9 Dec 2026, cakeml-lean4 DECISIONS 49): the run is NOT --ephemeral, so Codex appends a token_count event with the
@@ -24,7 +25,7 @@ export CODEX_HOME=${CODEX_RUN_HOME:-$OUT.codex}; mkdir -p "$CODEX_HOME"
 
 PROBE=""; GW=""
 for g in ${ASTRA_GATEWAY:-GPT_HH SSS}; do
-  case $g in GPT_HH) BV=GPT_HH_BASE_URL; KV=GPT_HH_KEY;; SSS) BV=SSS_BASE_URL; KV=SSS_GPT_KEY;; *) continue;; esac
+  case $g in GPT_HH) BV=GPT_HH_BASE_URL; KV=GPT_HH_KEY;; SSS) BV=SSS_BASE_URL; KV=SSS_GPT_KEY;; SSS_BACK) BV=SSS_BASE_URL; KV=SSS_GPT_KEY_BACK;; SSS_BACK2) BV=SSS_BASE_URL; KV=SSS_GPT_KEY_BACK2;; *) continue;; esac
   [[ -n "${!BV:-}" && -n "${!KV:-}" ]] || continue
   if PROBE=$(ASTRA_GATEWAY=$g python3 "$HERE/astra.py" probe -m "$MODEL" 2>>"$OUT.gw.err"); then GW=$g; break; fi
 done
@@ -35,7 +36,7 @@ if [[ -z $GW && ${GW_WAIT:-0} -gt 0 ]]; then
   while [[ -z $GW && $(( $(date +%s) - t0 )) -lt $GW_WAIT ]]; do
     sleep 120
     for g in ${ASTRA_GATEWAY:-GPT_HH SSS}; do
-      case $g in GPT_HH) BV=GPT_HH_BASE_URL; KV=GPT_HH_KEY;; SSS) BV=SSS_BASE_URL; KV=SSS_GPT_KEY;; *) continue;; esac
+      case $g in GPT_HH) BV=GPT_HH_BASE_URL; KV=GPT_HH_KEY;; SSS) BV=SSS_BASE_URL; KV=SSS_GPT_KEY;; SSS_BACK) BV=SSS_BASE_URL; KV=SSS_GPT_KEY_BACK;; SSS_BACK2) BV=SSS_BASE_URL; KV=SSS_GPT_KEY_BACK2;; *) continue;; esac
       [[ -n "${!BV:-}" && -n "${!KV:-}" ]] || continue
       if PROBE=$(ASTRA_GATEWAY=$g python3 "$HERE/astra.py" probe -m "$MODEL" 2>>"$OUT.gw.err"); then GW=$g; break; fi
     done
