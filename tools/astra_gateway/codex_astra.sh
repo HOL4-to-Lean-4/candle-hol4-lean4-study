@@ -10,11 +10,17 @@
 # (cloud environment "Default"). ASTRA_GATEWAY=GPT_HH|SSS forces one. Needs codex (npm install -g @openai/codex).
 # SANDBOX (default read-only) may be set to workspace-write for runs that edit WORKDIR.
 # The key stays in the environment; Codex reads it through env_key.
+# Per-call usage (9 Dec 2026, cakeml-lean4 DECISIONS 49): the run is NOT --ephemeral, so Codex appends a token_count event with the
+# API-reported usage to its session file (OUTPREFIX.codex/sessions/.../rollout-*-THREAD.jsonl) after every model call. A run killed
+# before turn.completed (container restart) keeps its usage up to the last call: tools/astra_gateway/codex_usage.py OUTPREFIX reads it.
+# Memories and the other cross-run features stay disabled (FEATS), so a session file is never read by a later run.
 set -euo pipefail
 W=$1; OUT=$2; MODEL=${3:-gpt-6.2-astra}
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=$(realpath -m "$OUT"); mkdir -p "$(dirname "$OUT")"
-export CODEX_HOME=${CODEX_HOME:-$HOME/.codex-sss}; mkdir -p "$CODEX_HOME"
+# Each run gets its own Codex home OUTPREFIX.codex (9 Dec 2026): the session file it now keeps holds the run's whole transcript,
+# so a shared home would let a later run (e.g. a prover) read an earlier run's transcript (e.g. a translator that saw HOL4 proofs).
+export CODEX_HOME=${CODEX_RUN_HOME:-$OUT.codex}; mkdir -p "$CODEX_HOME"
 
 PROBE=""; GW=""
 for g in ${ASTRA_GATEWAY:-GPT_HH SSS}; do
@@ -44,16 +50,17 @@ FEATS="memories plugins apps browser_use computer_use multi_agent image_generati
 DIS=(); for f in $FEATS; do DIS+=(--disable "$f"); done
 
 t0=$(date +%s); rc=0
-(cd "$W" && codex exec -m "$MODEL" -s "$SANDBOX" --skip-git-repo-check --ephemeral \
+(cd "$W" && codex exec -m "$MODEL" -s "$SANDBOX" --skip-git-repo-check \
   -c model_provider=sss -c model_providers.sss.name=SSS -c "model_providers.sss.base_url=\"$B\"" \
   -c "model_providers.sss.env_key=\"$KV\"" -c 'model_providers.sss.wire_api="responses"' \
   -c project_doc_max_bytes=0 -c web_search=disabled -c model_reasoning_effort=high \
   --json -o "$OUT.last" "${DIS[@]}" -) > "$OUT.raw" 2> "$OUT.err" || rc=$?
 dt=$(( $(date +%s) - t0 ))
 
-GW=$GW python3 - "$OUT" "$MODEL" "$dt" "$rc" "$PROBE" <<'EOF'
+GW=$GW python3 - "$OUT" "$MODEL" "$dt" "$rc" "$PROBE" "$HERE" <<'EOF'
 import json, os, sys
-out, model, dt, rc, probe = sys.argv[1:6]
+out, model, dt, rc, probe, here = sys.argv[1:7]
+sys.path.insert(0, here); import codex_usage
 usage = None
 for l in open(out + ".raw", encoding="utf-8", errors="replace"):
     try:
@@ -62,9 +69,14 @@ for l in open(out + ".raw", encoding="utf-8", errors="replace"):
         continue
     if o.get("type") == "turn.completed":
         usage = o.get("usage")
+roll = codex_usage.rollout_usage(out, os.environ.get("CODEX_HOME"))  # per-call record; used when the run ended without turn.completed
+src = "turn.completed"
+if usage is None and roll and roll.get("usage"):
+    usage, src = roll["usage"], "rollout"
 p = json.loads(probe)
 meta = {"requested_model": model, "reported_model": p.get("reported_model"), "probe": p, "via": "codex exec + " + os.environ.get("GW", "?") + " gateway", "gateway": os.environ.get("GW"),
-        "usage": usage, "seconds": int(dt), "rc": int(rc)}
+        "usage": usage, "usage_source": src if usage else None, "rollout": (roll or {}).get("path"), "model_calls": (roll or {}).get("calls"), "open_call": (roll or {}).get("open_call"),
+        "seconds": int(dt), "rc": int(rc)}
 json.dump(meta, open(out + ".meta.json", "w"), indent=1)
 print(json.dumps({k: meta[k] for k in ("requested_model", "reported_model", "usage", "seconds", "rc")}))
 EOF
