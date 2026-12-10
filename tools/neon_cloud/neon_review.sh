@@ -19,11 +19,14 @@ dir=$(cd "$1" && pwd)
 model=${NEON_MODEL:-gemini-4-neon-high}
 REAL_HOME=$(getent passwd "$(id -un)" | cut -d: -f6)
 MARK=$REAL_HOME/.neon_accounts; mkdir -p "$MARK"
+# Quota markers are per slot AND model family: agy counts Gemini and Claude quotas separately
+# (2026-12-10: slot 1 out of Gemini quota still served Claude Opus).
+case "$model" in claude-*) QF=claude_;; *) QF=;; esac
 
 if [ "${NEON_ACCOUNT:-auto}" = "auto" ]; then
   now=$(date +%s); fresh=(); cooled=()
   for a in ${NEON_ACCOUNTS:-1 2 3}; do
-    ready=$(cat "$MARK/quota_hit_$a" 2>/dev/null || echo 0)   # epoch when the slot's quota resets
+    ready=$(cat "$MARK/quota_hit_$QF$a" 2>/dev/null || echo 0)   # epoch when the slot's quota resets
     if [ "$now" -lt "$ready" ]; then cooled+=("$a"); else fresh+=("$a"); fi
   done
   best=2
@@ -51,7 +54,7 @@ if grep -qiE 'exhausted your quota|quota reached|RESOURCE_EXHAUSTED|rate.?limit|
   wait=$(grep -ohE 'Resets in [0-9hms]+' response.raw.json response.stderr 2>/dev/null | head -1 | python3 -c "
 import re,sys;t=sys.stdin.read();m=re.findall(r'(\d+)([hms])',t)
 print(sum(int(n)*{'h':3600,'m':60,'s':1}[u] for n,u in m) if m else '')")
-  echo $(( $(date +%s) + ${wait:-${NEON_QUOTA_COOLDOWN:-18000}} )) > "$MARK/quota_hit_$NEON_ACCOUNT"
+  echo $(( $(date +%s) + ${wait:-${NEON_QUOTA_COOLDOWN:-18000}} )) > "$MARK/quota_hit_$QF$NEON_ACCOUNT"
   mv response.raw.json "response.quota_slot$NEON_ACCOUNT.json" 2>/dev/null
   echo "slot $NEON_ACCOUNT: quota exhausted"; exit 3
 fi

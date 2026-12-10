@@ -118,3 +118,16 @@ stored). Checked 2026-12-04 on four normal runs: identical text and token counts
 responses of the M1 Sol blind batch were recovered this way after a mid-run script edit
 truncated their output; their `response.json` carries `recovered_from_transcript`.
 (`transcript.jsonl` without `_full` cuts long fields, so use the full one.)
+
+## Claude models through agy (2026-12-10)
+
+Every slot's plan also lists `claude-opus-5-5-{low,medium,high}` and
+`claude-sonnet-5-5-{low,medium,high}`. The user asked to use these for Claude-model jobs
+first. Run them with the same scripts: `NEON_MODEL=claude-opus-5-5-high bash neon_batch.sh DIR`.
+- Tested on slots 1-3: print mode returns SUCCESS with `usage` (input, output, cache_read;
+  `thinking_tokens` came back 0). The JSON has no model field; `response.json` records
+  `model_requested`, and agy's transcript records the served model on each response step.
+- agy wraps the model in its own agent system prompt (~6.4k input + ~8.7k cached tokens per
+  call), so a call is not a bare API call.
+- The Claude quota is separate from Gemini's: slot 1, out of Gemini quota, still served Opus.
+  Quota markers are therefore per family (`quota_hit_N` Gemini, `quota_hit_claude_N` Claude).
