@@ -18,7 +18,9 @@ DEFAULT_MODEL = "gpt-6.2-astra"
 
 
 # Gateways in order of preference (author, 29 Nov 2026: GPT_HH first, SSS if it fails). ASTRA_GATEWAY=GPT_HH|SSS forces one.
-GATEWAYS = {"GPT_HH": ("GPT_HH_BASE_URL", "GPT_HH_KEY"), "SSS": ("SSS_BASE_URL", "SSS_GPT_KEY")}
+GATEWAYS = {"GPT_HH": ("GPT_HH_BASE_URL", "GPT_HH_KEY"), "SSS": ("SSS_BASE_URL", "SSS_GPT_KEY"),
+            # SSS with the author's keys "BACK" and "BACK2" (author, 10 Dec 2026: M4 GPT arms run on these keys).
+            "SSS_BACK": ("SSS_BASE_URL", "SSS_GPT_KEY_BACK"), "SSS_BACK2": ("SSS_BASE_URL", "SSS_GPT_KEY_BACK2")}
 
 
 def gateway():
