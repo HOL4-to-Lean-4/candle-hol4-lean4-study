@@ -131,3 +131,7 @@ first. Run them with the same scripts: `NEON_MODEL=claude-opus-5-5-high bash neo
   call), so a call is not a bare API call.
 - The Claude quota is separate from Gemini's: slot 1, out of Gemini quota, still served Opus.
   Quota markers are therefore per family (`quota_hit_N` Gemini, `quota_hit_claude_N` Claude).
+- Measured 2026-12-10 (M4 stage-1 Opus audit, 16 units, claude-opus-5-5-high, 4 parallel):
+  the Claude limit is a "5-hour third-party usage limit" per account. Slots 1 and 2 each
+  ran out after about 5 and 2 units, failover moved the rest to slot 3, and all 16
+  finished (1.12M input+output, 4.3M cache read).

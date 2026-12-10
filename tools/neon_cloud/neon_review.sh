@@ -48,7 +48,7 @@ eval "$(bash "$here/start_keyring.sh")"
 cd "$dir"
 agy --model "$model" --output-format json --print-timeout "${NEON_TIMEOUT:-3600s}" \
     -p "$(cat prompt.md)" > response.raw.json 2> response.stderr
-if grep -qiE 'exhausted your quota|quota reached|RESOURCE_EXHAUSTED|rate.?limit|quota exceeded' response.raw.json response.stderr 2>/dev/null \
+if grep -qiE 'exhausted your quota|quota reached|usage limit reached|RESOURCE_EXHAUSTED|rate.?limit|quota exceeded' response.raw.json response.stderr 2>/dev/null \
    && ! python3 -c "import json,sys;sys.exit(0 if json.load(open('response.raw.json')).get('status')=='SUCCESS' else 1)" 2>/dev/null; then
   # agy says e.g. "Resets in 93h9m28s"; mark the slot until then (else NEON_QUOTA_COOLDOWN).
   wait=$(grep -ohE 'Resets in [0-9hms]+' response.raw.json response.stderr 2>/dev/null | head -1 | python3 -c "
