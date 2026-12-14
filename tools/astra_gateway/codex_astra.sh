@@ -9,6 +9,7 @@
 # Gateway: GPT_HH_BASE_URL/GPT_HH_KEY first; if they are unset or the probe fails, SSS_BASE_URL/SSS_GPT_KEY
 # (cloud environment "Default"). ASTRA_GATEWAY=GPT_HH|SSS|SSS_BACK|SSS_BACK2 (list, in order) forces one; SSS_BACK/SSS_BACK2 =
 # SSS with the keys SSS_GPT_KEY_BACK/SSS_GPT_KEY_BACK2 (author, 10 Dec 2026, M4 GPT arms). Needs codex (npm install -g @openai/codex).
+# CODEX_CONTEXT_WINDOW=N (added 14 Dec 2026, M4 GPT-6.3 Astra run, author: 500k) sets Codex model_context_window; unset = Codex default.
 # SANDBOX (default read-only) may be set to workspace-write for runs that edit WORKDIR.
 # The key stays in the environment; Codex reads it through env_key.
 # Per-call usage (9 Dec 2026, cakeml-lean4 DECISIONS 49): the run is NOT --ephemeral, so Codex appends a token_count event with the
@@ -54,7 +55,7 @@ t0=$(date +%s); rc=0
 (cd "$W" && codex exec -m "$MODEL" -s "$SANDBOX" --skip-git-repo-check \
   -c model_provider=sss -c model_providers.sss.name=SSS -c "model_providers.sss.base_url=\"$B\"" \
   -c "model_providers.sss.env_key=\"$KV\"" -c 'model_providers.sss.wire_api="responses"' \
-  -c project_doc_max_bytes=0 -c web_search=disabled -c model_reasoning_effort=high \
+  -c project_doc_max_bytes=0 -c web_search=disabled -c model_reasoning_effort=high ${CODEX_CONTEXT_WINDOW:+-c model_context_window=$CODEX_CONTEXT_WINDOW} \
   --json -o "$OUT.last" "${DIS[@]}" -) > "$OUT.raw" 2> "$OUT.err" || rc=$?
 dt=$(( $(date +%s) - t0 ))
 
@@ -77,7 +78,7 @@ if usage is None and roll and roll.get("usage"):
 p = json.loads(probe)
 meta = {"requested_model": model, "reported_model": p.get("reported_model"), "probe": p, "via": "codex exec + " + os.environ.get("GW", "?") + " gateway", "gateway": os.environ.get("GW"),
         "usage": usage, "usage_source": src if usage else None, "rollout": (roll or {}).get("path"), "model_calls": (roll or {}).get("calls"), "open_call": (roll or {}).get("open_call"),
-        "seconds": int(dt), "rc": int(rc)}
+        "seconds": int(dt), "rc": int(rc), "context_window": os.environ.get("CODEX_CONTEXT_WINDOW")}
 json.dump(meta, open(out + ".meta.json", "w"), indent=1)
 print(json.dumps({k: meta[k] for k in ("requested_model", "reported_model", "usage", "seconds", "rc")}))
 EOF
