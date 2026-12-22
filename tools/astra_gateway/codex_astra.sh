@@ -9,7 +9,10 @@
 # Gateway: GPT_HH_BASE_URL/GPT_HH_KEY first; if they are unset or the probe fails, SSS_BASE_URL/SSS_GPT_KEY
 # (cloud environment "Default"). ASTRA_GATEWAY=GPT_HH|SSS|SSS_BACK|SSS_BACK2 (list, in order) forces one; SSS_BACK/SSS_BACK2 =
 # SSS with the keys SSS_GPT_KEY_BACK/SSS_GPT_KEY_BACK2 (author, 10 Dec 2026, M4 GPT arms). Needs codex (npm install -g @openai/codex).
-# CODEX_CONTEXT_WINDOW=N (added 14 Dec 2026, M4 GPT-6.3 Astra run, author: 500k) sets Codex model_context_window; unset = Codex default.
+# CODEX_CONTEXT_WINDOW=N sets Codex model_context_window. Default 272000 (author, 22 Dec 2026; the CakeML M4-M7 runs used 500000): OpenAI charges a request
+# above 272,000 input tokens at the long-context price. CODEX_COMPACT_LIMIT=N sets model_auto_compact_token_limit, default 90% of the window (Codex 0.179.0
+# never lets it be higher). Above it, Codex replaces the history by a summary, also in the middle of a turn, and the run goes on. Each compaction is listed in
+# .meta.json ("compactions": time, context before and after, usage of the compaction call), as is the number of calls above 272,000.
 # SANDBOX (default read-only) may be set to workspace-write for runs that edit WORKDIR.
 # The key stays in the environment; Codex reads it through env_key.
 # Per-call usage (9 Dec 2026, cakeml-lean4 DECISIONS 49): the run is NOT --ephemeral, so Codex appends a token_count event with the
@@ -47,6 +50,8 @@ fi
 [[ -n $GW ]] || { echo "no Astra gateway answered (see $OUT.gw.err)" >&2; exit 3; }
 B=${!BV%/}; [[ $B == */v1 ]] || B=$B/v1
 SANDBOX=${SANDBOX:-read-only}
+CODEX_CONTEXT_WINDOW=${CODEX_CONTEXT_WINDOW:-272000}; export CODEX_CONTEXT_WINDOW
+export CODEX_COMPACT_LIMIT=${CODEX_COMPACT_LIMIT:-$((CODEX_CONTEXT_WINDOW * 9 / 10))}
 
 FEATS="memories plugins apps browser_use computer_use multi_agent image_generation skill_search goals in_app_browser tool_suggest"
 DIS=(); for f in $FEATS; do DIS+=(--disable "$f"); done
@@ -55,7 +60,7 @@ t0=$(date +%s); rc=0
 (cd "$W" && codex exec -m "$MODEL" -s "$SANDBOX" --skip-git-repo-check \
   -c model_provider=sss -c model_providers.sss.name=SSS -c "model_providers.sss.base_url=\"$B\"" \
   -c "model_providers.sss.env_key=\"$KV\"" -c 'model_providers.sss.wire_api="responses"' \
-  -c project_doc_max_bytes=0 -c web_search=disabled -c model_reasoning_effort=high ${CODEX_CONTEXT_WINDOW:+-c model_context_window=$CODEX_CONTEXT_WINDOW} \
+  -c project_doc_max_bytes=0 -c web_search=disabled -c model_reasoning_effort=high -c model_context_window=$CODEX_CONTEXT_WINDOW -c model_auto_compact_token_limit=$CODEX_COMPACT_LIMIT \
   --json -o "$OUT.last" "${DIS[@]}" -) > "$OUT.raw" 2> "$OUT.err" || rc=$?
 dt=$(( $(date +%s) - t0 ))
 
@@ -78,7 +83,8 @@ if usage is None and roll and roll.get("usage"):
 p = json.loads(probe)
 meta = {"requested_model": model, "reported_model": p.get("reported_model"), "probe": p, "via": "codex exec + " + os.environ.get("GW", "?") + " gateway", "gateway": os.environ.get("GW"),
         "usage": usage, "usage_source": src if usage else None, "rollout": (roll or {}).get("path"), "model_calls": (roll or {}).get("calls"), "open_call": (roll or {}).get("open_call"),
-        "seconds": int(dt), "rc": int(rc), "context_window": os.environ.get("CODEX_CONTEXT_WINDOW")}
+        "seconds": int(dt), "rc": int(rc), "context_window": os.environ.get("CODEX_CONTEXT_WINDOW"), "compact_limit": os.environ.get("CODEX_COMPACT_LIMIT"),
+        "compactions": (roll or {}).get("compactions"), "max_request_input": (roll or {}).get("max_request_input"), "calls_above_272k": (roll or {}).get("calls_above_272k")}
 json.dump(meta, open(out + ".meta.json", "w"), indent=1)
 print(json.dumps({k: meta[k] for k in ("requested_model", "reported_model", "usage", "seconds", "rc")}))
 EOF

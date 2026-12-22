@@ -11,6 +11,12 @@ The SSS gateway (`api.ssstoken.net`) is an OpenAI-compatible API (Responses and 
 
 Install Codex once per session: `npm install -g @openai/codex` (0.172.0 on 27 Nov 2026). The wrapper uses `CODEX_HOME=~/.codex-sss`, so it does not touch another Codex login.
 
+## Context limit and compaction
+
+OpenAI charges a request above 272,000 input tokens at the long-context price (twice the input price and 1.5 times the output price, on the whole request). `codex_astra.sh` therefore sets the window to 272,000 tokens by default (`CODEX_CONTEXT_WINDOW`) and the compaction limit to 244,800 (`CODEX_COMPACT_LIMIT`, 90% of the window, the most that Codex 0.179.0 accepts). When the context nears that limit, Codex replaces its history by a summary and goes on with the same run. `OUT.meta.json` lists each compaction with the context size before and after and the tokens of the compaction call, which are part of the run's usage.
+
+Checked on 22 December 2026 with a 40,000-token window: Codex compacted once in the middle of the run (29,379 tokens before, 13,290 after, of which about 12,900 are the fixed prompt), then finished the seven-file task with every answer right and reopened no file. The per-call tokens, including the compaction call, add up to the total that the API reported.
+
 ## Logging the reported model
 
 Codex JSON events carry token usage but no model name. `codex_astra.sh` therefore makes one probe call to the same model just before the run and stores the model the gateway reports in `OUT.meta.json` (`reported_model`, plus the probe's own usage). `astra.py ask` stores the `model` field of the response itself.
