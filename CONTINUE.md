@@ -86,12 +86,12 @@ On a Windows PC:
 
 ## Not in the repository
 
-- Raw model transcripts and proving workspaces (2,367 files, 211 MB, 41 MB packed): they contain account details. They are in the private repository `HOL4-to-Lean-4/candle-hol4-lean4-raw` (folder `raw-2026-11-25/` and release `raw-2026-11-25`), and on the first PC.
-  Findings, verdicts and usage extracted from them are here (`runs/<unit>/*.json`, `*.meta`). Restore after `setup_pc.py`, from Git Bash, with the newest date (or download the files from the release page in a browser):
+- Raw model transcripts and proving workspaces (2,367 files, 211 MB, 41 MB packed): they contain account details. They are in the private repository `HOL4-to-Lean-4/cakeml-lean4-raw` (folders `raw-<date>/`), and on the first PC.
+  Findings, verdicts and usage extracted from them are here (`runs/<unit>/*.json`, `*.meta`). Restore after `setup_pc.py`, from Git Bash, with the newest date:
   ```bash
-  cd "$WORK_ROOT" && gh release download raw-2026-11-25 -R HOL4-to-Lean-4/candle-hol4-lean4-raw && sha256sum -c candle_raw_2026-11-25.tar.gz.sha256 && tar -xzf candle_raw_2026-11-25.tar.gz -C "$WORK_ROOT"
+  git clone --depth 1 --filter=blob:none --sparse https://github.com/HOL4-to-Lean-4/cakeml-lean4-raw && cd cakeml-lean4-raw && git sparse-checkout set raw-2026-11-27 && cd raw-2026-11-27 && sha256sum -c *.sha256 && tar -xzf candle_raw_2026-11-27.tar.gz -C "$WORK_ROOT"
   ```
-  `gh` must be signed in to the author's account. The archive does not hold HOL4 sources or `.lake` builds. `bash scripts/backup_raw.sh` uploads a new dated archive; run it at each milestone that adds raw files.
+  Git must have access to the author's private repositories. The archive does not hold HOL4 sources or `.lake` builds. `bash scripts/backup_raw.sh` uploads a new dated archive; run it at each milestone that adds raw files.
 - Study 1's Lean project: `setup_pc.py --study1` fetches it from the public CakeML fork at `0d1173557`.
 - Mutant compile caches in `$WORK_ROOT/ts_ws/mut_work`: in the raw-file archive.
 - The proving controls `$WORK_ROOT/ts_ws/prove`, `ts_ws/prove2_ctl`, `prove2`: in the raw-file archive; the main files are also in `proving*/`. To rerun, copy the files back to the paths named in `drive.sh`.
