@@ -34,6 +34,7 @@ Aristotle runs used. Revisit when Aristotle's Lean support returns and states a 
 - `manifest/manifest.json`: every definition, datatype, inductive relation and theorem in the closure.
 - `manifest/files.tsv`: per-file upstream path, SHA-256 and modification reason.
 - `tools/reduce/`: the reduction scripts and their records.
+- `tools/astra_gateway/`, `tools/neon_cloud/`, `tools/hol4_query/`: kept as used for this study. From 22 December 2026 the maintained versions are in `HOL4-to-Lean-4/cakeml-lean4`, folder `tools/`.
 - `vendor/HOL`, `vendor/polyml`: unmodified upstream source trees at the pins.
   Per-file SHA-256 lists are in `vendor/HOL.sha256` and `vendor/polyml.sha256`.
 - `docker/Dockerfile`: builds Poly/ML and HOL4 from `vendor/` (no network clone).
