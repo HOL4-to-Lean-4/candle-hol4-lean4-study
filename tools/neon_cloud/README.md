@@ -70,7 +70,7 @@ container at the same time, and each has its own quota.
   records `neon_account`, so the ledger can show which quota each review used.
 - Automatic failover (user rule 2026-12-04: if one account hits its limit early, the
   other takes over): `neon_review.sh` defaults to `NEON_ACCOUNT=auto`. It tries the slots
-  in `NEON_ACCOUNTS` (default `1 2 3`) in order, skips a slot that is not signed in, and when
+  in `NEON_ACCOUNTS` (default `1 3 2`) in order, skips a slot that is not signed in, and when
   agy reports a quota error it writes the reset time to `~/.neon_accounts/quota_hit_N`,
   keeps the failed output as `response.quota_slotN.json`, and reruns the request on the
   next slot. A marked slot is tried last until its reset time (taken from agy's
@@ -135,3 +135,9 @@ first. Run them with the same scripts: `NEON_MODEL=claude-opus-5-5-high bash neo
   the Claude limit is a "5-hour third-party usage limit" per account. Slots 1 and 2 each
   ran out after about 5 and 2 units, failover moved the rest to slot 3, and all 16
   finished (1.12M input+output, 4.3M cache read).
+
+## Slot order 1, 3, 2 (2026-12-22)
+
+The user uses the slot-2 Google account personally (this is why it ran out on 22 Dec
+without any of our jobs). Default order is therefore 1, 3, 2: our audits use slot 2 only
+when slots 1 and 3 are both out of quota.
