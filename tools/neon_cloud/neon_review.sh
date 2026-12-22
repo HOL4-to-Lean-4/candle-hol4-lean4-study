@@ -7,7 +7,7 @@
 #
 # Account choice (see README "Account slots"):
 #   NEON_ACCOUNT=N     use slot N only.
-#   NEON_ACCOUNT=auto  (default) try the slots in NEON_ACCOUNTS (default "1 3 2") in order.
+#   NEON_ACCOUNT=auto  (default) try the slots in NEON_ACCOUNTS (default "1 2 3") in order.
 #                      A slot that is not signed in is skipped. A slot that hits its
 #                      quota is marked until agy's "Resets in ..." time (or for
 #                      NEON_QUOTA_COOLDOWN seconds, default 5 h, if agy gives none), is
@@ -25,7 +25,7 @@ case "$model" in claude-*) QF=claude_;; *) QF=;; esac
 
 if [ "${NEON_ACCOUNT:-auto}" = "auto" ]; then
   now=$(date +%s); fresh=(); cooled=()
-  for a in ${NEON_ACCOUNTS:-1 3 2}; do
+  for a in ${NEON_ACCOUNTS:-1 2 3}; do
     ready=$(cat "$MARK/quota_hit_$QF$a" 2>/dev/null || echo 0)   # epoch when the slot's quota resets
     if [ "$now" -lt "$ready" ]; then cooled+=("$a"); else fresh+=("$a"); fi
   done
